@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ahorro para tu 2027</title>
+  <style>
+    :root {
+      --bg: #eef1f5;
+      --dark: #1f2933;
+      --muted: #52606d;
+      --card: #ffffff;
+      --border: #cbd2d9;
+      --red: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 0; background: var(--bg); color: var(--dark); padding: 14px; }
+    .top {
+      background: var(--card); border-radius: 14px; padding: 14px 18px;
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+      box-shadow: 0 2px 6px rgba(0,0,0,.06); margin-bottom: 12px;
+    }
+    .title-group h1 { margin: 0; font-size: 1.35rem; }
+    .stats { font-weight: 700; color: var(--muted); font-size: .95rem; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .tab {
+      border: 1px solid var(--border); background: var(--card); color: var(--dark);
+      padding: 7px 12px; border-radius: 999px; font-weight: 700; cursor: pointer; font-size: .85rem;
+    }
+    .tab.active { background: var(--dark); color: #fff; border-color: var(--dark); }
+
+    .month-card {
+      display: grid; grid-template-columns: 112px 1fr; gap: 10px;
+      background: var(--card); border-radius: 12px; padding: 10px; margin-bottom: 10px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.05);
+    }
+    .month-card.single { grid-template-columns: 1fr; }
+    .month-banner {
+      background: var(--dark); color: #fff; border-radius: 10px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 10px; text-align: center;
+    }
+    .month-banner .m-code { font-size: 1.1rem; font-weight: 800; }
+    .month-banner .m-meta { font-size: .78rem; opacity: .88; margin-top: 2px; }
+    .month-banner .m-saved { font-size: .74rem; color: #fca5a5; margin-top: 3px; }
+
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(16, minmax(54px, 1fr));
+      gap: 5px;
+    }
+    .month-card.single .cal-grid {
+      grid-template-columns: repeat(7, minmax(84px, 1fr));
+      gap: 8px;
+    }
+    .day-cell {
+      position: relative;
+      border: 1px solid var(--border);
+      background: #fff;
+      border-radius: 8px;
+      padding: 7px 4px;
+      min-height: 54px;
+      text-align: center;
+      cursor: pointer;
+      color: var(--dark);
+      overflow: hidden;
+    }
+    .month-card.single .day-cell { min-height: 78px; padding: 10px 6px; }
+    .day-cell .d-num { display: block; font-size: .74rem; color: var(--muted); font-weight: 700; }
+    .day-cell .d-val { display: block; font-size: .82rem; font-weight: 800; margin-top: 2px; }
+
+    .day-cell.done {
+      background: #fef2f2;
+      border-color: #fca5a5;
+    }
+    .day-cell.done .d-num,
+    .day-cell.done .d-val {
+      text-decoration: line-through;
+      color: #7f1d1d;
+    }
+    .day-cell.done::after {
+      content: "✕";
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+      font-weight: 900;
+      color: rgba(220, 38, 38, 0.72);
+      pointer-events: none;
+    }
+
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, .55);
+      display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-box {
+      background: #fff; border-radius: 16px; padding: 20px; width: 100%; max-width: 360px;
+      box-shadow: 0 12px 30px rgba(0,0,0,.22);
+    }
+    .modal-box h2 { margin: 0 0 6px; font-size: 1.15rem; }
+    .modal-box label { display: block; font-size: .84rem; font-weight: 700; margin: 10px 0 4px; }
+    .modal-box input { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 1rem; }
+    .hint { font-size: .82rem; color: var(--muted); margin-top: 6px; }
+    .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap; }
+    button.btn { border: 0; border-radius: 8px; padding: 10px 14px; font-weight: 700; cursor: pointer; }
+    .btn-dark { background: var(--dark); color: #fff; }
+    .btn-red { background: var(--red); color: #fff; }
+    .btn-light { background: #e4e7eb; color: var(--dark); }
+
+    @media (max-width: 900px) {
+      .month-card { grid-template-columns: 1fr; }
+      .cal-grid { grid-template-columns: repeat(7, minmax(46px, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div class="title-group">
+      <h1>AHORRO PARA TU 2027</h1>
+      <div class="stats" id="statsTxt">Cargando...</div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn btn-light" onclick="exportarJSON()">Exportar JSON</button>
+      <button class="btn btn-light" onclick="document.getElementById('fileImport').click()">Importar JSON</button>
+      <input type="file" id="fileImport" accept="application/json" style="display:none" onchange="importarJSON(event)" />
+      <button class="btn btn-light" id="btnBorrarTop" onclick="borrarDiaSeleccionado()">Borrar ✕ de fecha</button>
+      <button class="btn btn-dark" onclick="abrirModal()">+ Registrar fecha / monto</button>
+    </div>
+  </div>
+
+  <div class="tabs" id="tabs"></div>
+  <div id="board"></div>
+
+  <div class="modal-bg" id="modal">
+    <div class="modal-box">
+      <h2>Registro diario 2027</h2>
+      <label for="fInput">Fecha</label>
+      <input type="date" id="fInput" min="2027-01-01" max="2027-12-31" />
+      <label for="mInput">Monto a ahorrar ese día ($ COP)</label>
+      <input type="number" id="mInput" step="1000" min="0" />
+      <div class="hint" id="hintTxt"></div>
+      <div class="actions">
+        <button class="btn btn-light" type="button" onclick="cerrarModal()">Solo ver</button>
+        <button class="btn btn-light" type="button" id="btnQuitar" onclick="quitarMarca()" style="display:none">Quitar ✕</button>
+        <button class="btn btn-red" type="button" onclick="guardar()">Tachar con ✕</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'ahorro_2027_estado_v1';
+    const META_TOTAL = 12000000;
+    const PLAN_MILES = {
+      ENE: [30,20,40,30,20,20,50,30,10,50,10,30,10,50,50,40, 30,20,50,50,40,20,30,50,50,20,40,40,10,30,50],
+      FEB: [40,50,10,30,50,20,10,50,40,50,40,50,40,10,40,40, 50,40,10,50,20,10,30,10,40,30,50,10],
+      MAR: [30,50,40,40,50,30,50,50,40,30,40,30,50,40,50,20, 40,30,30,20,10,20,50,10,30,20,30,30,10,10,40],
+      ABR: [30,50,50,40,40,50,10,10,30,50,40,10,30,30,30,50, 20,40,40,40,40,10,50,50,20,20,10,50,20,20],
+      MAY: [20,40,30,50,50,40,30,20,10,50,10,50,30,20,20,40, 20,50,50,20,50,40,10,20,30,20,30,50,50,30,40],
+      JUN: [50,40,50,50,30,20,50,30,20,20,10,50,20,50,40,20, 50,30,30,40,50,20,10,50,10,20,40,30,10,40],
+      JUL: [30,50,30,10,20,50,20,40,20,30,40,30,40,30,10,50, 10,30,50,50,30,40,50,30,20,20,50,30,40,40,30],
+      AGO: [40,50,50,30,30,40,20,50,20,10,50,40,40,20,10,50, 40,10,50,10,40,20,10,50,50,50,40,20,10,30,40],
+      SEP: [20,50,40,30,50,10,30,30,30,50,30,50,30,40,40,10, 10,10,20,50,50,40,20,40,40,30,40,40,50,30],
+      OCT: [50,20,10,20,40,10,40,10,10,40,20,40,50,10,50,30, 40,40,40,30,30,50,50,40,40,30,30,30,20,50,50],
+      NOV: [50,40,40,40,50,40,40,30,40,20,20,10,50,50,50,30, 50,20,20,50,40,40,10,20,40,10,10,20,30,30],
+      DIC: [40,10,20,50,10,20,30,20,40,40,20,30,50,20,50,30, 50,50,50,30,40,40,10,40,20,30,20,40,50,30,40]
+    };
+    const MESES = Object.keys(PLAN_MILES);
+
+    let estado = null;
+    let vistaActual = 'RESUMEN';
+    let fechaSeleccionada = null;
+
+    const fmt = n => '$' + Number(n || 0).toLocaleString('es-CO');
+
+    function crearEstadoInicial() {
+      const dias = {};
+      MESES.forEach((mes, idxM) => {
+        const mm = String(idxM + 1).padStart(2, '0');
+        PLAN_MILES[mes].forEach((miles, idxD) => {
+          const dia = idxD + 1;
+          const dd = String(dia).padStart(2, '0');
+          const fecha = `2027-${mm}-${dd}`;
+          dias[fecha] = { fecha, mes, dia, objetivo: miles * 1000, ahorrado: 0, marcado: false };
+        });
+      });
+      return { metaTotal: META_TOTAL, dias };
+    }
+
+    function cargarEstado() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) {
+        const inicial = crearEstadoInicial();
+        guardarEstado(inicial);
+        return inicial;
+      }
+      try {
+        return JSON.parse(raw);
+      } catch {
+        const inicial = crearEstadoInicial();
+        guardarEstado(inicial);
+        return inicial;
+      }
+    }
+
+    function guardarEstado(data) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    }
+
+    function renderTabs() {
+      const names = ['RESUMEN', ...MESES];
+      document.getElementById('tabs').innerHTML = names.map(n =>
+        `<button class="tab ${vistaActual === n ? 'active' : ''}" onclick="cambiarVista('${n}')">${n === 'RESUMEN' ? 'RESUMEN_2027' : n}</button>`
+      ).join('');
+    }
+
+    function cambiarVista(n) {
+      vistaActual = n;
+      renderTabs();
+      renderBoard();
+    }
+
+    function dayHtml(d) {
+      return `
+        <button class="day-cell ${d.marcado ? 'done' : ''}" onclick="abrirModal('${d.fecha}')">
+          <span class="d-num">${d.dia}</span>
+          <span class="d-val">${d.objetivo / 1000}k</span>
+        </button>
+      `;
+    }
+
+    function renderBoard() {
+      const dias = Object.values(estado.dias);
+      const saved = dias.filter(d => d.marcado).reduce((s, d) => s + d.ahorrado, 0);
+      const count = dias.filter(d => d.marcado).length;
+      const pct = ((saved / estado.metaTotal) * 100).toFixed(1);
+      document.getElementById('statsTxt').textContent =
+        `META: ${fmt(estado.metaTotal)} · Ahorrado: ${fmt(saved)} (${pct}%) · Tachados: ${count}/365`;
+
+      const board = document.getElementById('board');
+      if (vistaActual === 'RESUMEN') {
+        board.innerHTML = MESES.map(m => {
+          const delMes = dias.filter(d => d.mes === m);
+          const metaMes = delMes.reduce((s, d) => s + d.objetivo, 0);
+          const ahorradoMes = delMes.filter(d => d.marcado).reduce((s, d) => s + d.ahorrado, 0);
+          return `
+            <div class="month-card">
+              <div class="month-banner">
+                <div class="m-code">${m}</div>
+                <div class="m-meta">${fmt(metaMes)}</div>
+                <div class="m-saved">Ahorrado: ${fmt(ahorradoMes)}</div>
+              </div>
+              <div class="cal-grid">${delMes.map(dayHtml).join('')}</div>
+            </div>
+          `;
+        }).join('');
+      } else {
+        const delMes = dias.filter(d => d.mes === vistaActual);
+        const metaMes = delMes.reduce((s, d) => s + d.objetivo, 0);
+        const ahorradoMes = delMes.filter(d => d.marcado).reduce((s, d) => s + d.ahorrado, 0);
+        board.innerHTML = `
+          <div class="month-card single">
+            <div class="month-banner" style="flex-direction:row;gap:16px;justify-content:space-between;padding:12px 18px">
+              <div class="m-code">${vistaActual} 2027</div>
+              <div class="m-meta">Meta mes: ${fmt(metaMes)}</div>
+              <div class="m-saved">Ahorrado: ${fmt(ahorradoMes)}</div>
+            </div>
+            <div class="cal-grid">${delMes.map(dayHtml).join('')}</div>
+          </div>
+        `;
+      }
+      actualizarEstadoBorrar();
+    }
+
+    function abrirModal(fecha) {
+      const fInput = document.getElementById('fInput');
+      fInput.value = fecha || (fechaSeleccionada || fInput.value || '2027-01-01');
+      sincronizarModal();
+      document.getElementById('modal').style.display = 'flex';
+    }
+
+    function cerrarModal() {
+      document.getElementById('modal').style.display = 'none';
+    }
+
+    function sincronizarModal() {
+      const fecha = document.getElementById('fInput').value;
+      fechaSeleccionada = fecha;
+      const d = estado.dias[fecha];
+      const btnQuitar = document.getElementById('btnQuitar');
+      if (!d) return;
+      document.getElementById('mInput').value = d.marcado ? d.ahorrado : d.objetivo;
+      document.getElementById('hintTxt').textContent =
+        `Objetivo del día: ${fmt(d.objetivo)} · ${d.marcado ? 'Marcado con ✕' : 'Pendiente'}`;
+      btnQuitar.style.display = d.marcado ? 'inline-block' : 'none';
+      actualizarEstadoBorrar();
+    }
+
+    function actualizarEstadoBorrar() {
+      const btnTop = document.getElementById('btnBorrarTop');
+      const d = estado && fechaSeleccionada ? estado.dias[fechaSeleccionada] : null;
+      const habilitado = Boolean(d && d.marcado);
+      btnTop.disabled = !habilitado;
+      btnTop.style.opacity = habilitado ? '1' : '.5';
+      btnTop.title = habilitado ? `Borrar ✕ de ${fechaSeleccionada}` : 'Selecciona o abre un día tachado para borrarlo';
+    }
+
+    function guardar() {
+      const fecha = document.getElementById('fInput').value;
+      fechaSeleccionada = fecha;
+      const monto = Number(document.getElementById('mInput').value || 0);
+      if (estado.dias[fecha]) {
+        estado.dias[fecha].ahorrado = monto;
+        estado.dias[fecha].marcado = monto > 0;
+        guardarEstado(estado);
+      }
+      cerrarModal();
+      renderBoard();
+    }
+
+    function borrarFecha(fecha) {
+      const d = estado.dias[fecha];
+      if (!d || !d.marcado) return;
+      if (!confirm(`¿Seguro que quieres borrar el ✕ del ${fecha} (ahorrado: ${fmt(d.ahorrado)})?`)) return;
+      d.ahorrado = 0;
+      d.marcado = false;
+      guardarEstado(estado);
+      cerrarModal();
+      renderBoard();
+    }
+
+    function quitarMarca() {
+      borrarFecha(document.getElementById('fInput').value);
+    }
+
+    function borrarDiaSeleccionado() {
+      borrarFecha(fechaSeleccionada || document.getElementById('fInput').value);
+    }
+
+    function exportarJSON() {
+      const blob = new Blob([JSON.stringify(estado, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'ahorro_2027_respaldo.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importarJSON(ev) {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || ''));
+          if (parsed && parsed.dias && typeof parsed.dias === 'object') {
+            estado = parsed;
+            guardarEstado(estado);
+            renderBoard();
+            alert('Respaldo importado correctamente.');
+          } else {
+            alert('Archivo JSON no válido.');
+          }
+        } catch {
+          alert('No se pudo leer el archivo JSON.');
+        }
+      };
+      reader.readAsText(file);
+      ev.target.value = '';
+    }
+
+    function init() {
+      estado = cargarEstado();
+      renderTabs();
+      renderBoard();
+      const hoy = new Date().toISOString().slice(0, 10);
+      const inicial = (hoy >= '2027-01-01' && hoy <= '2027-12-31') ? hoy : '2027-01-01';
+      document.getElementById('fInput').value = inicial;
+      fechaSeleccionada = inicial;
+      actualizarEstadoBorrar();
+      abrirModal(inicial);
+    }
+
+    document.getElementById('fInput').addEventListener('change', sincronizarModal);
+    init();
+  </script>
+</body>
+</html>
